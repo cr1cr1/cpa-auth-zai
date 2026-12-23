@@ -199,7 +199,7 @@ func TestQuotaFetchMapsWindows(t *testing.T) {
 	}
 	fiveHour := result.Groups[0].Buckets[0]
 	sevenDay := result.Groups[0].Buckets[1]
-	if fiveHour.Window != "5h" || sevenDay.Window != "7d" {
+	if fiveHour.Window != "5h" || sevenDay.Window != "weekly" {
 		t.Fatalf("windows = %q / %q", fiveHour.Window, sevenDay.Window)
 	}
 	if math.Abs(fiveHour.RemainingFraction-0.658) > 1e-9 {
@@ -224,7 +224,7 @@ func TestQuotaFetchMapsWindows(t *testing.T) {
 		math.Abs(result.Summary[0].Value-34.2) > 1e-9 || result.Summary[0].Format != "number" {
 		t.Fatalf("5h metric = %+v", result.Summary[0])
 	}
-	if result.Summary[1].Key != "usage_7d" || result.Summary[1].Label != "7-day usage %" || result.Summary[1].Value != 0 {
+	if result.Summary[1].Key != "usage_weekly" || result.Summary[1].Label != "7-day usage %" || result.Summary[1].Value != 0 {
 		t.Fatalf("7d metric = %+v", result.Summary[1])
 	}
 }

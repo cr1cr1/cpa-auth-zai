@@ -178,7 +178,7 @@ func quotaWindow(unit, number string) string {
 	case unit == "3" && number == "5":
 		return "5h"
 	case unit == "6" && number == "1":
-		return "7d"
+		return "weekly"
 	default:
 		return ""
 	}

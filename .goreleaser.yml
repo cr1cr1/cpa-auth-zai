@@ -5,6 +5,7 @@ archives:
     formats: zip
     files:
       - README.md
+      - LICENSE
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 builds:
   - id: plugin

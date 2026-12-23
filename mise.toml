@@ -3,7 +3,7 @@
 [tools]
 go = "1.27"
 golangci-lint = "2.15"
-goreleaser = "2.19"
+goreleaser = "2.20"
 zig = "0.17.0"
 
 [env]

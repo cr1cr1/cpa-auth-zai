@@ -342,23 +342,14 @@ func exchangeLoginPoll(callbackID string, flow *loginFlow) (resp *pluginapi.Auth
 		ProjectID:        projectID,
 		ObtainedAt:       nowRFC3339(),
 	}
-	raw, _ := json.Marshal(storage)
-	id := storage.authID()
+	auth := authDataFromStorage(&storage)
+	if errUnmarshal := json.Unmarshal(auth.StorageJSON, &auth.Metadata); errUnmarshal != nil {
+		return nil, fmt.Errorf("decode z.ai login credentials: %w", errUnmarshal), false
+	}
 	return &pluginapi.AuthLoginPollResponse{
 		Status:  pluginapi.AuthLoginStatusSuccess,
 		Message: "z.ai sign-in complete",
-		Auth: pluginapi.AuthData{
-			Provider:    providerID,
-			ID:          id,
-			FileName:    id + ".json",
-			Label:       "Z.ai " + storage.accountLabel(),
-			StorageJSON: raw,
-			Metadata: map[string]any{
-				"type":            providerID,
-				"organization_id": orgID,
-				"project_id":      projectID,
-			},
-		},
+		Auth:    auth,
 	}, nil, true
 }
 
@@ -454,7 +445,20 @@ func handleAuthParse(payload []byte) (any, error) {
 	if errParse != nil {
 		return pluginapi.AuthParseResponse{Handled: false}, nil
 	}
-	return pluginapi.AuthParseResponse{Handled: true, Auth: authDataFromStorage(storage)}, nil
+	auth := authDataFromStorage(storage)
+	var fileFields, storageFields map[string]any
+	if errUnmarshal := json.Unmarshal(req.RawJSON, &fileFields); errUnmarshal != nil {
+		return nil, fmt.Errorf("decode auth file fields: %w", errUnmarshal)
+	}
+	if errUnmarshal := json.Unmarshal(auth.StorageJSON, &storageFields); errUnmarshal != nil {
+		return nil, fmt.Errorf("decode normalized credentials: %w", errUnmarshal)
+	}
+	for key, value := range fileFields {
+		if _, owned := storageFields[key]; !owned {
+			auth.Metadata[key] = value
+		}
+	}
+	return pluginapi.AuthParseResponse{Handled: true, Auth: auth}, nil
 }
 
 func authDataFromStorage(storage *zaiStorage) pluginapi.AuthData {

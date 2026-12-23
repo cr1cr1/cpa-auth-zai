@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -436,6 +437,11 @@ func TestLoginPollSuccess(t *testing.T) {
 	if storedFields["api_key"] != "key-id.key-secret" {
 		t.Fatalf("stored api_key = %v, want exact-name project key", storedFields["api_key"])
 	}
+	for key, value := range storedFields {
+		if !reflect.DeepEqual(resp.Auth.Metadata[key], value) {
+			t.Fatalf("Auth.Metadata lacks the new %s, so CPA would keep the old one", key)
+		}
+	}
 	if storage.Email != authTestEmail || storage.Type != providerID || storage.Version != storageVersion {
 		t.Fatalf("storage identity = %+v", storage)
 	}
@@ -741,6 +747,40 @@ func TestParseAuthHandlesZaiStorage(t *testing.T) {
 	}
 	if resp.Auth.Metadata["type"] != providerID {
 		t.Fatalf("Auth.Metadata = %v", resp.Auth.Metadata)
+	}
+}
+
+func TestParseAuthKeepsHostFields(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		fields string
+		want   map[string]any
+	}{
+		{name: "set", fields: `,"excluded_models":["glm-5.3-flash","glm-*-air"],"note":"hello","headers":{"X-Test":"1"},"request_retry":2`, want: map[string]any{
+			"excluded_models": []any{"glm-5.3-flash", "glm-*-air"},
+			"note":            "hello",
+			"headers":         map[string]any{"X-Test": "1"},
+			"request_retry":   float64(2),
+		}},
+		{name: "cleared", fields: `,"excluded_models":[]`, want: map[string]any{"excluded_models": []any{}}},
+		{name: "absent", want: map[string]any{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			storageJSON := `{"version":1,"type":"zai","oauth_access_token":"oauth-tok","biz_access_token":"biz-tok","api_key":"key"` + test.fields + `}`
+			payload := fmt.Sprintf(`{"RawJSON":%q}`, base64.StdEncoding.EncodeToString([]byte(storageJSON)))
+			raw, errHandle := callAuthMethod(t, pluginabi.MethodAuthParse, payload)
+			if errHandle != nil {
+				t.Fatalf("auth.parse failed: %v", errHandle)
+			}
+			var resp pluginapi.AuthParseResponse
+			decodeAuthResult(t, raw, &resp)
+			test.want["type"] = providerID
+			test.want["organization_id"] = ""
+			test.want["project_id"] = ""
+			if !resp.Handled || !reflect.DeepEqual(resp.Auth.Metadata, test.want) {
+				t.Fatalf("Auth.Metadata = %v, want %v", resp.Auth.Metadata, test.want)
+			}
+		})
 	}
 }
 
